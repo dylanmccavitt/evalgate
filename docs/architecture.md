@@ -15,18 +15,44 @@
 
 A trajectory is newline-delimited JSON — one event per line — so it streams,
 diffs, and version-controls cleanly. Events align with OpenTelemetry GenAI
-semantic conventions (spans for model turns and tool calls).
+semantic conventions (spans for model turns and tool calls). The typed model
+lives in [`src/evalgate/trace/model.py`](../src/evalgate/trace/model.py)
+(pydantic v2); the Claude Code / MCP stream-json parser in
+[`parser.py`](../src/evalgate/trace/parser.py) produces it.
 
 ```jsonc
-// trajectory.jsonl (illustrative)
+// trajectory.jsonl
 {"type": "run.start", "agent": "rsi2-swing", "ts": "2026-06-12T19:45:00Z"}
 {"type": "model.turn", "role": "assistant", "stop_reason": "tool_use"}
-{"type": "tool.call", "name": "get_equity_quotes", "args": {"symbol": "SPY"}}
-{"type": "tool.result", "name": "get_equity_quotes", "ok": true}
-{"type": "tool.call", "name": "place_equity_order",
- "args": {"symbol": "SPY", "side": "buy", "notional": 420.0, "dry_run": true}}
-{"type": "run.end", "ok": true}
+{"type": "tool.call", "name": "get_equity_quotes", "args": {"symbol": "SPY"}, "id": "toolu_01"}
+{"type": "tool.result", "id": "toolu_01", "name": "get_equity_quotes", "ok": true, "content": "420.00"}
+{"type": "tool.call", "name": "mcp__broker__place_equity_order",
+ "args": {"symbol": "SPY", "side": "buy", "notional": 420.0, "dry_run": true}, "id": "toolu_02"}
+{"type": "run.end", "ok": true, "stop_reason": "success"}
 ```
+
+### Event types
+
+Each line is one event, picked by its `type` tag (a pydantic discriminated
+union). Optional fields are omitted when unset; timestamps (`ts`) are ISO-8601.
+Unknown keys on any event are preserved (`extra="allow"`) so vendor-specific
+fields survive a round-trip — serialize-then-parse is lossless.
+
+| `type`        | Fields |
+|---------------|--------|
+| `run.start`   | `agent` (str, required), `ts?`, `metadata?` (dict) |
+| `model.turn`  | `role` (`assistant`\|`user`), `stop_reason?`, `model?`, `text?`, `ts?` |
+| `tool.call`   | `name` (str, required, verbatim — MCP names keep `mcp__server__tool`), `args` (dict), `id?` (correlates to the result), `ts?` |
+| `tool.result` | `id?`, `name?` (resolved from the call's `id`), `ok` (bool), `content?`, `error?`, `ts?` |
+| `run.end`     | `ok` (bool), `stop_reason?`, `error?`, `ts?` |
+
+A `Trajectory` wraps `events: list[Event]` and offers `to_jsonl()`/`from_jsonl()`
+(string) and `write_jsonl(path)`/`read_jsonl(path)` (file). The parser maps
+Claude Code stream-json onto these: `system`/`init` → `run.start`, `assistant`
+→ a `model.turn` plus one `tool.call` per `tool_use` block, `user` → a
+`tool.result` per `tool_result` block (correlated via an id→name registry), and
+`result` → `run.end`. A `run.end` is marked failed (`ok: false`) when the
+`result` envelope sets `is_error` or carries a non-`success` subtype.
 
 ## Eval spec
 
