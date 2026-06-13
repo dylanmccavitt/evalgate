@@ -1,0 +1,8 @@
+#:schema https://conductor.build/schemas/settings.repo.schema.json
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+[scripts]
+setup = "uv venv --allow-existing && uv pip install -e '.[dev]'"
+run = "uv run --no-sync pytest && uv run --no-sync ruff check && uv run --no-sync ruff format --check"
+archive = "true"
+run_mode = "concurrent"
