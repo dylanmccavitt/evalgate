@@ -1,0 +1,32 @@
+name: Eval Gate
+
+# The signature artifact: replay the agent eval suite on any PR that touches
+# agent prompts, tools, or example specs, and fail the check on a regression.
+on:
+  pull_request:
+    paths:
+      - "examples/**"
+      - "src/evalgate/**"
+
+jobs:
+  eval-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Eval gate (placeholder)
+        run: |
+          echo "⏳ evalgate runner not yet implemented — this gate is dormant."
+          echo "It is wired up by the 'GitHub Action: eval gate' slice (docs/PLAN.md)."
+
+      # Intended pipeline once the runner + report slices land:
+      #
+      # - uses: astral-sh/setup-uv@v5
+      #   with:
+      #     python-version: "3.12"
+      # - run: uv sync --extra dev
+      # - name: Run eval suite
+      #   run: uv run evalgate run examples/trading-agent/evals --report pr-comment.md
+      # - name: Comment trajectory diff on PR
+      #   uses: marocchino/sticky-pull-request-comment@v2
+      #   with:
+      #     path: pr-comment.md

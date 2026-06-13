@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Env / secrets — never commit these
+.env
+.env.*
+*.local.json
+secrets/
+*.key
+*.pem
+
+# evalgate local run artifacts
+.evalgate/
+*.trajectory.local.jsonl
+
+# macOS
+.DS_Store
+
+# Editors
+.idea/
+.vscode/
