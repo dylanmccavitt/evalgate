@@ -69,11 +69,34 @@ Assertion families (draft):
 - **Conditional** — `when: {config.dry_run: true}` guards an assertion.
 - **Judge** — optional LLM rubric with a score threshold.
 
+## Replay engine
+
+The replay layer lives in [`src/evalgate/replay/`](../src/evalgate/replay/).
+`replay(trajectory, provider=…)` walks a recorded trajectory and reconstructs
+it, sourcing every `tool.result` from a **mock-tool provider** instead of a live
+tool — model turns and tool *calls* pass through verbatim, so the replayed
+tool-call sequence is identical to the recording.
+
+The pluggable seam is the `ToolMockProvider` protocol — any object with
+`result_for(call) -> ToolResult | None`. Two providers ship:
+
+- `RecordedToolMocks` (default) serves the frozen results from the recording,
+  correlated to calls by `id` (FIFO by name for id-less trajectories). A replay
+  through it is idempotent — it reproduces the source exactly.
+- `MappingToolMocks` maps a tool name to a fixed result or a callable
+  `(ToolCall) -> ToolResult`, for injecting fixtures or overriding one tool.
+
+When a provider returns `None`, the gap is recorded in `ReplayResult.missing`
+and filled with an explicit error result (or, with `strict=True`, raises
+`ReplayError`) — never a live call.
+
 ## Determinism
 
 Replays never touch live tools or the network. Tool results come from the
-recorded trajectory (or a mock provider). The LLM-judge runs in a cached mode
-in CI so the same input yields the same verdict.
+recorded trajectory (or a mock provider); the engine does no I/O of its own and
+only ever consults the provider, so a replay is offline and reproducible by
+construction. The LLM-judge runs in a cached mode in CI so the same input yields
+the same verdict.
 
 ## Non-goals
 
