@@ -34,3 +34,6 @@ secrets/
 # Editors
 .idea/
 .vscode/
+
+# Claude Code (local agent worktrees / session state)
+.claude/
