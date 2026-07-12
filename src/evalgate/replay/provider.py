@@ -68,11 +68,25 @@ class RecordedToolMocks:
 
     def result_for(self, call: ToolCall) -> ToolResult | None:
         if call.id is not None and call.id in self._by_id:
-            return self._by_id[call.id]
+            result = self._by_id[call.id]
+            self._remove_from_name_queue(result)
+            return result
         queue = self._by_name.get(call.name)
         if queue:
             return queue.popleft()
         return None
+
+    def _remove_from_name_queue(self, result: ToolResult) -> None:
+        """Consume an ID-matched result from its name fallback queue too."""
+        if result.name is None:
+            return
+        queue = self._by_name.get(result.name)
+        if queue is None:
+            return
+        for index, queued in enumerate(queue):
+            if queued is result:
+                del queue[index]
+                return
 
 
 # A mock is either a fixed result or a fake tool implementation: a callable that

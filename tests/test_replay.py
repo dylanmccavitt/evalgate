@@ -164,6 +164,27 @@ def test_idless_trajectory_matches_results_by_name_order() -> None:
     assert contents == ["first", "second"]
 
 
+def test_mixed_id_and_name_replay_consumes_each_result_once() -> None:
+    source = Trajectory(
+        events=[
+            RunStart(agent="a"),
+            ToolCall(name="t", args={"n": 1}, id="first"),
+            ToolCall(name="t", args={"n": 2}),
+            ToolResult(id="first", name="t", ok=True, content="first"),
+            ToolResult(name="t", ok=True, content="second"),
+            RunEnd(ok=True),
+        ]
+    )
+
+    result = replay(source)
+
+    assert result.missing == []
+    contents = [
+        event.content for event in result.trajectory.events if isinstance(event, ToolResult)
+    ]
+    assert contents == ["first", "second"]
+
+
 def test_recorded_mocks_return_none_for_unknown_call() -> None:
     mocks = RecordedToolMocks(_recorded_trajectory())
     assert mocks.result_for(ToolCall(name="never_recorded", id="toolu_99")) is None
